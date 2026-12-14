@@ -1,3 +1,4 @@
+local Combos = require('combos');
 local imgui = require('imgui');
 local controller = {
     dInputCB = false,
@@ -10,21 +11,15 @@ local controller = {
     ComboState = {
         CurrentMode = 0,
         Left = false,
+        LeftTapCount = 0,
         LeftTapTimer = 0,
         Right = false,
+        RightTapCount = 0,
         RightTapTimer = 0,
     },
 };
 
-local ComboMode = {
-    Inactive = 0,
-    LeftTrigger = 1,
-    RightTrigger = 2,
-    BothTriggersLeft = 3,
-    BothTriggersRight = 4,
-    LeftTriggerDouble = 5,
-    RightTriggerDouble = 6
-};
+local ComboMode = Combos.Mode;
 
 local bindCommands = {
     'BindingUp',
@@ -106,7 +101,7 @@ function controller:SetLayout(layoutName)
 
     if self.xInputCB == true then
         ashita.events.unregister('xinput_button', 'xinput_button_cb');
-        self.XinputCB = false;
+        self.xInputCB = false;
     end
 
     local controllerLayout = LoadFile_s(GetResourcePath('controllers/' .. layoutName));
@@ -159,9 +154,21 @@ function controller:Tick()
         if (imgui.Begin(string.format('%s v%s Binding', addon.name, addon.version), { true }, ImGuiWindowFlags_AlwaysAutoResize)) then
             imgui.Text('Press any macro combination to bind to it.');
             imgui.Text('Hold binding menu key combination to close this menu.');
+            local macroState = self:GetMacroState();
+            if (macroState ~= ComboMode.Inactive) then
+                imgui.Separator();
+                imgui.Text(string.format('Active Layer: %s [%s]', Combos.GetStateName(macroState), Combos.GetComboPrefix(macroState) or ''));
+            end
             imgui.End();
         end
     end
+end
+
+function controller:ResetTapChains()
+    self.ComboState.LeftTapCount = 0;
+    self.ComboState.LeftTapTimer = 0;
+    self.ComboState.RightTapCount = 0;
+    self.ComboState.RightTapTimer = 0;
 end
 
 function controller:Trigger(button, pressed)
@@ -174,15 +181,22 @@ function controller:Trigger(button, pressed)
     end
 
     --Combo buttons are always monitored.
+    local maxTaps = Combos.GetMaxTapLayers();
+    local now = os.clock();
     if (button == controls.ComboLeft) then
         if (pressed == true) then
             if (not self.ComboState.Right) then
-                if (os.clock() < self.ComboState.LeftTapTimer) and (gSettings.EnableDoubleTap) then
-                    self.ComboState.CurrentMode = ComboMode.LeftTriggerDouble;
+                if (now < self.ComboState.LeftTapTimer) and (maxTaps > 1) then
+                    self.ComboState.LeftTapCount = math.min(self.ComboState.LeftTapCount + 1, maxTaps);
                 else
-                    self.ComboState.CurrentMode = ComboMode.LeftTrigger;
+                    self.ComboState.LeftTapCount = 1;
                 end
+                self.ComboState.CurrentMode = Combos.GetTapState('Left', self.ComboState.LeftTapCount);
+                self.ComboState.LeftTapTimer = now + gSettings.TapTimer;
+                self.ComboState.RightTapCount = 0;
+                self.ComboState.RightTapTimer = 0;
             else
+                self:ResetTapChains();
                 if (gSettings.EnablePriority) then
                     self.ComboState.CurrentMode = ComboMode.BothTriggersRight;
                 else
@@ -190,10 +204,11 @@ function controller:Trigger(button, pressed)
                 end
             end
             self.ComboState.Left = true;
-            self.ComboState.LeftTapTimer = os.clock() + gSettings.TapTimer;
         else
             if (self.ComboState.Right) then
                 self.ComboState.CurrentMode = ComboMode.RightTrigger;
+                self.ComboState.LeftTapCount = 0;
+                self.ComboState.LeftTapTimer = 0;
             else
                 self.ComboState.CurrentMode = ComboMode.Inactive;
             end
@@ -203,19 +218,25 @@ function controller:Trigger(button, pressed)
     elseif (button == controls.ComboRight) then
         if (pressed == true) then
             if (not self.ComboState.Left) then
-                if (os.clock() < self.ComboState.RightTapTimer) and (gSettings.EnableDoubleTap) then
-                    self.ComboState.CurrentMode = ComboMode.RightTriggerDouble;
+                if (now < self.ComboState.RightTapTimer) and (maxTaps > 1) then
+                    self.ComboState.RightTapCount = math.min(self.ComboState.RightTapCount + 1, maxTaps);
                 else
-                    self.ComboState.CurrentMode = ComboMode.RightTrigger;
+                    self.ComboState.RightTapCount = 1;
                 end
+                self.ComboState.CurrentMode = Combos.GetTapState('Right', self.ComboState.RightTapCount);
+                self.ComboState.RightTapTimer = now + gSettings.TapTimer;
+                self.ComboState.LeftTapCount = 0;
+                self.ComboState.LeftTapTimer = 0;
             else
+                self:ResetTapChains();
                 self.ComboState.CurrentMode = ComboMode.BothTriggersLeft;
             end
             self.ComboState.Right = true;
-            self.ComboState.RightTapTimer = os.clock() + gSettings.TapTimer;
         else
             if (self.ComboState.Left) then
                 self.ComboState.CurrentMode = ComboMode.LeftTrigger;
+                self.ComboState.RightTapCount = 0;
+                self.ComboState.RightTapTimer = 0;
             else
                 self.ComboState.CurrentMode = ComboMode.Inactive;
             end
@@ -227,6 +248,7 @@ function controller:Trigger(button, pressed)
     if (button == controls.PreviousPalette) then
         self.ComboState.PrevPalette = pressed;
         if (pressed == true) and (self:GetMacroState() == 1) then
+            self:ResetTapChains();
             gBindings:PreviousPalette();
         end
         if (self:GetMacroState() ~= 0) then
@@ -236,6 +258,7 @@ function controller:Trigger(button, pressed)
     elseif (button == controls.NextPalette) then
         self.ComboState.NextPalette = pressed;
         if (pressed == true) and (self:GetMacroState() == 2) then
+            self:ResetTapChains();
             gBindings:NextPalette();
         end
         if (self:GetMacroState() ~= 0) then
@@ -255,6 +278,7 @@ function controller:Trigger(button, pressed)
         for i = 1,8 do
             local str = string.format('Macro%d', i);
             if (button == controls[str]) then
+                self:ResetTapChains();
                 if (self.BindMenuState.Active == true) and (gBindingGUI:GetActive() == false) then
                     gBindingGUI:Show(self:GetMacroState(), i);
                     return true;

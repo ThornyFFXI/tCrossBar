@@ -1,3 +1,4 @@
+local Combos = require('combos');
 local d3d8 = require('d3d8');
 local d3d8_device = d3d8.get_device();
 local encoding = require('gdifonts.encoding');
@@ -13,15 +14,6 @@ local Setup = {};
 local Update = {};
 
 
-local macroStateText = {
-    [1] = 'Left Trigger',
-    [2] = 'Right Trigger',
-    [3] = 'Both Triggers (Left First)',
-    [4] = 'Both Triggers (Right First)',
-    [5] = 'Left Trigger (Double Tap)',
-    [6] = 'Right Trigger (Double Tap)'
-};
-
 local buttonText = {
     'Left Grouping, Top Square',
     'Left Grouping, Right Square',
@@ -32,23 +24,6 @@ local buttonText = {
     'Right Grouping, Bottom Square',
     'Right Grouping, Left Square'
 };
-
-local macroComboBinds = {
-    [1] = 'LT',
-    [2] = 'RT',
-    [3] = 'LTRT',
-    [4] = 'RTLT',
-    [5] = 'LT2',
-    [6] = 'RT2'
-};
-
-
-local function GetMacroStateText(state)
-    if (state == 3) and (gSettings.EnableDoubleTap == false) then
-        return 'Both Triggers';
-    end
-    return macroStateText[state];
-end
 
 local function CheckBox(display, field)
     local displayName = display;
@@ -700,7 +675,7 @@ function exposed:Render()
                     end
                     imgui.BeginChild('BindingChild', { 253, 390 }, ImGuiChildFlags_Borders);
                     imgui.TextColored(header, 'Combo Type');
-                    imgui.Text(GetMacroStateText(state.MacroState));
+                    imgui.Text(Combos.GetStateName(state.MacroState));
                     imgui.TextColored(header, 'Macro Button');
                     imgui.Text(buttonText[state.MacroButton]); 
                     ComboBox('Scope', 'Scope', state.SelectedIndex == 1 and activeHeader or header);
@@ -833,7 +808,11 @@ function exposed:Show(macroState, macroButton)
         return;
     end
 
-    local hotkey =  string.format('%s:%s', macroComboBinds[macroState], macroButton);
+    local hotkey = Combos.GetButtonAlias(macroState, macroButton);
+    if hotkey == nil then
+        state = { IsOpen = { false } };
+        return;
+    end
     local binding = square.Binding;
     if (binding == nil) then
         state = {

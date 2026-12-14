@@ -286,7 +286,7 @@ function Element:RenderText(sprite)
                         elseif (obj.settings.font_alignment == 2) then
                             vec_position.x = posX - rect.right;
                         else
-                            vec_position.x = posX;;
+                            vec_position.x = posX;
                         end
                         vec_position.y = obj.OffsetY + positionY;
                         sprite:Draw(texture, rect, vec_font_scale, nil, 0.0, vec_position, d3dwhite);

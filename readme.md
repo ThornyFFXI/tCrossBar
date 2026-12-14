@@ -11,17 +11,19 @@ Upon initial login, you can type **/tc** to open a configuration window and conf
 To open the binding interface, simply hold both combo keys and both palette swap keys until a small imgui window pops up.  The default configuration for any controller will have these as L1+L2+R1+R2.  Afterward, you can press any macro combination to create a macro for it.  The macro interface itself requires mouse and keyboard for full customization, but has basic controller support.  To use it with a controller, you can navigate between Scope, Action Type, and Action with dpad up/down.  You can change any of these with dpad left/right, and holding the button down will cycle more rapidly.  Pressing your gamepad's confirm button will bind the macro, and your cancel button will return you to the binding interface to select a different macro.  The top button in your 4 button grouping swaps tabs, but controller cannot modify any settings in the appearance tab directly.
 
 ## Macro Combinations
-tCrossBar supports up to 6 combos, each of which has 8 buttons to activate macros.  The combo keys can be bound to other buttons, but for simplicities sake I will refer to them as L2 and R2, which are the default configuration.  The combos are as follows:<br>
+tCrossBar supports both trigger-hold combinations and a configurable number of multi-tap trigger layers, each with up to 8 macro buttons. The combo keys can be bound to other buttons, but for simplicity's sake I will refer to them as L2 and R2, which are the default configuration. The combos are as follows:<br>
 
-1. L2 held down
-2. R2 held down
-3. L2 and R2 held down, with L2 pressed first.
-4. L2 and R2 held down, with R2 pressed first.  (This will only activate if 'Combo Priority' is checked on the configuration menu)
-5. L2 tapped twice, and held down on the second tap.  (This will only activate if 'Double Tap' is checked on the configuration menu)
-6. R2 tapped twice, and held down on the second tap.  (This will only activate if 'Double Tap' is checked on the configuration menu)
+1. L2 held down (`LT`)
+2. R2 held down (`RT`)
+3. L2 and R2 held down, with L2 pressed first (`LTRT`)
+4. L2 and R2 held down, with R2 pressed first (`RTLT` — only activates if 'Combo Priority' is checked on the configuration menu)
+5. L2 tapped `N` times and held on the `N`th tap (`LT2`, `LT3`, `LT4`, ... up to `Max Tap Layers` in the Behavior tab)
+6. R2 tapped `N` times and held on the `N`th tap (`RT2`, `RT3`, `RT4`, ... up to `Max Tap Layers` in the Behavior tab)
 <br><br>
 
-For each combo, you have up to 8 macro keys, which are your face buttons and dpad directions by default, but can be configured.  To activate a macro(or select it while in binding interface), simply execute the combo then press the button you'd like to activate.
+Setting **Max Tap Layers** to `1` disables multi-tap (single hold only), `2` enables double-tap (`LT2`/`RT2`), `3` adds triple-tap (`LT3`/`RT3`), and so on. Tapping beyond the configured limit clamps to the highest enabled layer. Each consecutive tap must occur within the configured **Multi-Tap Timer** window.
+
+For each combo, you have up to 8 macro keys, which are your face buttons and dpad directions by default, but can be configured. To activate a macro (or select it while in binding interface), simply execute the combo then press the button you'd like to activate.
 
 ## Binding Scope
 Most of the options in the binding menu are self-explanatory, but scope may need a little further explanation.  When building your active macro set, tCrossBar will first look at your current palette and fill all squares it contains.  Then, if you have any empty squares, tCrossBar will look at your job bindings and fill them as able.  Finally, it will look at your global bindings and fill as able.  So, if you bind something to global, that slot will show up on all jobs and palettes until you override it with a job-specific or palette-specific macro.  If you bind something to job, it will show up on all palettes for that job until you override it with a palette-specific macro.

@@ -1,43 +1,65 @@
+local Combos = require('combos');
 local d3d8 = require('d3d8');
 local Element = require('element');
 local ffi = require('ffi');
 local gdi = require('gdifonts.include');
 
-local function GetButtonAlias(comboIndex, buttonIndex)
-    local macroComboBinds = {
-        [1] = 'LT',
-        [2] = 'RT',
-        [3] = 'LTRT',
-        [4] = 'RTLT',
-        [5] = 'LT2',
-        [6] = 'RT2'
-    };
-    return string.format('%s:%d', macroComboBinds[comboIndex], buttonIndex);
-end
-
 local SingleDisplay = { Valid = false };
 
 function SingleDisplay:Destroy()
+    if (self.ElementGroups ~= nil) then
+        for _,group in pairs(self.ElementGroups) do
+            for _,element in ipairs(group) do
+                element:Destroy();
+            end
+        end
+    end
     self.Layout = nil;
     self.ElementGroups = T{};
+    self.CurrentBindings = nil;
     self.Valid = false;
+end
+
+function SingleDisplay:CreateGroup(macroState)
+    local group = T{};
+    local position = gSettings.SinglePosition;
+    for macro = 1,8 do
+        local alias = Combos.GetButtonAlias(macroState, macro);
+        local newElement = Element:New(alias, self.Layout, self.Layout.Elements[macro].HotkeyLabel);
+        newElement.OffsetX = self.Layout.Elements[macro].OffsetX;
+        newElement.OffsetY = self.Layout.Elements[macro].OffsetY;
+        newElement:SetPosition(position);
+        if (self.CurrentBindings ~= nil) then
+            newElement:UpdateBinding(self.CurrentBindings[alias]);
+        end
+        group:append(newElement);
+    end
+    self.ElementGroups[macroState] = group;
+    return group;
+end
+
+function SingleDisplay:EnsureGroup(macroState)
+    if (self.Valid == false) or (type(macroState) ~= 'number') or (macroState < 1) then
+        return nil;
+    end
+    local group = self.ElementGroups[macroState];
+    if (group ~= nil) then
+        return group;
+    end
+    if (Combos.GetComboPrefix(macroState) == nil) then
+        return nil;
+    end
+    return self:CreateGroup(macroState);
 end
 
 function SingleDisplay:Initialize(layout)
     self.Layout = layout;
     self.ElementGroups = T{};
+    self.CurrentBindings = nil;
 
-    local position = gSettings.SinglePosition;
-
-    for group = 1,6 do
-        self.ElementGroups[group] = T{};
-        for macro = 1,8 do
-            local newElement = Element:New(GetButtonAlias(group, macro), layout);
-            newElement.OffsetX = layout.Elements[macro].OffsetX;
-            newElement.OffsetY = layout.Elements[macro].OffsetY;
-            newElement:SetPosition(position);
-            self.ElementGroups[group]:append(newElement);
-        end
+    local groupCount = Combos.GetStateCount();
+    for group = 1,groupCount do
+        self:CreateGroup(group);
     end
 
     if (self.Sprite == nil) then
@@ -62,7 +84,7 @@ function SingleDisplay:GetElementByMacro(macroState, macroIndex)
         return;
     end
 
-    local group = self.ElementGroups[macroState];
+    local group = self:EnsureGroup(macroState);
     if (group ~= nil) then
         local element = group[macroIndex];
         if (element ~= nil) then
@@ -103,7 +125,7 @@ function SingleDisplay:Render(macroState)
         sprite:Draw(component.Texture, component.Rect, component.Scale, nil, 0.0, vec_position, d3dwhite);
     end
 
-    local group = self.ElementGroups[macroState];
+    local group = self:EnsureGroup(macroState);
     if group then
         for _,element in ipairs(group) do
             element:RenderIcon(sprite);
@@ -113,22 +135,42 @@ function SingleDisplay:Render(macroState)
         end
     end
     
-    local paletteText = gBindings:GetDisplayText();
-    if (gSettings.ShowSinglePalette) and (paletteText) then
+    local paletteText = gSettings.ShowSinglePalette and gBindings:GetDisplayText() or nil;
+    local layerText = nil;
+    if (gSettings.ShowLayerIndicator) then
+        local inBindMode = (gController ~= nil and gController.BindMenuState ~= nil and gController.BindMenuState.Active == true)
+            or (gBindingGUI ~= nil and gBindingGUI:GetActive() == true);
+        if (Combos.IsMultiTapState(macroState) or inBindMode) then
+            layerText = Combos.GetComboPrefix(macroState);
+        end
+    end
+
+    local headerText = nil;
+    if (paletteText and layerText) then
+        headerText = string.format('%s [%s]', paletteText, layerText);
+    elseif (paletteText) then
+        headerText = paletteText;
+    elseif (layerText) then
+        headerText = layerText;
+    end
+
+    if (headerText) then
         local obj = self.PaletteDisplay;
         if obj then
-            obj:set_text(paletteText);
+            obj:set_text(headerText);
             local texture, rect = obj:get_texture();
-            local posX = obj.OffsetX + pos[1];
-            if (obj.settings.font_alignment == 1) then
-                vec_position.x = posX - (rect.right / 2);
-            elseif (obj.settings.font_alignment == 2) then
-                vec_position.x = posX - rect.right;
-            else
-                vec_position.x = posX;;
+            if (texture ~= nil) then
+                local posX = obj.OffsetX + pos[1];
+                if (obj.settings.font_alignment == 1) then
+                    vec_position.x = posX - (rect.right / 2);
+                elseif (obj.settings.font_alignment == 2) then
+                    vec_position.x = posX - rect.right;
+                else
+                    vec_position.x = posX;
+                end
+                vec_position.y = obj.OffsetY + pos[2];
+                sprite:Draw(texture, rect, vec_font_scale, nil, 0.0, vec_position, d3dwhite);
             end
-            vec_position.y = obj.OffsetY + pos[2];
-            sprite:Draw(texture, rect, vec_font_scale, nil, 0.0, vec_position, d3dwhite);
         end
     end
     
@@ -233,9 +275,10 @@ function SingleDisplay:UpdateBindings(bindings)
         return;
     end
 
-    for macroState,group in ipairs(self.ElementGroups) do
+    self.CurrentBindings = bindings;
+    for macroState,group in pairs(self.ElementGroups) do
         for macroIndex,element in ipairs(group) do
-            element:UpdateBinding(bindings[GetButtonAlias(macroState, macroIndex)]);
+            element:UpdateBinding(bindings[Combos.GetButtonAlias(macroState, macroIndex)]);
         end
     end
 end
@@ -247,7 +290,7 @@ function SingleDisplay:UpdatePosition()
     
     local position = gSettings.SinglePosition;
 
-    for _,group in ipairs(self.ElementGroups) do
+    for _,group in pairs(self.ElementGroups) do
         for _,element in ipairs(group) do
             element:SetPosition(position);
         end

@@ -1,3 +1,4 @@
+local Combos = require('combos');
 local header = { 1.0, 0.75, 0.55, 1.0 };
 local imgui = require('imgui');
 local scaling = require('scaling');
@@ -276,6 +277,8 @@ function exposed:Render()
                     imgui.ShowHelp('Shows selected palette on single display.');
                     CheckBox('Palette(Double)', 'ShowPalette');
                     imgui.ShowHelp('Shows selected palette on double display.');
+                    CheckBox('Layer Indicator', 'ShowLayerIndicator');
+                    imgui.ShowHelp('Shows the active trigger layer (e.g. LT2, LT3) on single display when on tap layer 2+ or in bind mode.');
                     imgui.EndGroup();
                     imgui.EndTabItem();
                 end
@@ -302,9 +305,18 @@ function exposed:Render()
                     imgui.ShowHelp('Hides UI while the chat window is expanded.');
                     imgui.TextColored(header, 'Combo Behavior');
                     CheckBox('Combo Priority', 'EnablePriority');
-                    imgui.ShowHelp('When enabled, pressing LR then R2 will be a seperate set from pressing R2 then L2.  When disabled, order won\'t matter.');
-                    CheckBox('Double Tap', 'EnableDoubleTap');
-                    imgui.ShowHelp('When enabled, a quick double tap then hold of L2 or R2 will produce a seperate macro set from single taps.');
+                    imgui.ShowHelp('When enabled, pressing L2 then R2 will be a separate set from pressing R2 then L2.  When disabled, order won\'t matter.');
+                    imgui.TextColored(header, 'Max Tap Layers');
+                    local maxTapBuff = { Combos.GetMaxTapLayers() };
+                    if imgui.InputInt('##MaxTapLayers', maxTapBuff, 1, 1) then
+                        local clamped = Combos.ClampTapLayers(maxTapBuff[1]);
+                        if (clamped ~= gSettings.MaxTapLayers) then
+                            gSettings.MaxTapLayers = clamped;
+                            gSettings.EnableDoubleTap = (clamped >= 2);
+                            settings.save();
+                        end
+                    end
+                    imgui.ShowHelp('Maximum trigger tap layers per side (1 = single hold only / multi-tap disabled, 2 = double tap LT2/RT2, 3 = triple tap LT3/RT3, etc.). Extra taps clamp to this limit.');
                     CheckBox('Always Show Double', 'ShowDoubleDisplay');
                     imgui.ShowHelp('When enabled, your L2 and R2 macros will be shown together while no combo keys are pressed.');
                     imgui.TextColored(header, 'Binding Menu');
@@ -360,13 +372,13 @@ function exposed:Render()
                         settings.save();
                     end
                     imgui.ShowHelp('Determines how long the activation combo must be pressed to open or close binding menu.')
-                    imgui.TextColored(header, 'Double Tap Timer');
+                    imgui.TextColored(header, 'Multi-Tap Timer');
                     local buff = { gSettings.TapTimer };
                     if imgui.SliderFloat('##TapTimerSlider', buff, 0.1, 1.5, '%.2f', ImGuiSliderFlags_AlwaysClamp) then
                         gSettings.TapTimer = buff[1];
                         settings.save();
                     end
-                    imgui.ShowHelp('Determines how long you have to double tap L2 or R2 when double tap mode is enabled.')
+                    imgui.ShowHelp('Maximum time between consecutive L2 or R2 taps to advance to the next tap layer (when Max Tap Layers > 1).')
                     imgui.EndTabItem();
                 end                
                 if imgui.BeginTabItem('Binding##tCrossbarControlsBindingTab') then

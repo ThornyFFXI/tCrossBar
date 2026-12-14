@@ -9,6 +9,7 @@ gSingleDisplay   = require('singledisplay');
 gDoubleDisplay   = require('doubledisplay');
 settings         = require('settings');
 
+local Combos     = require('combos');
 local d3d8       = require('d3d8');
 local ffi        = require('ffi');
 local scaling    = require('scaling');
@@ -48,6 +49,7 @@ local defaultSettings = T{
     ReadyPulseMinAlpha = 0.45,
     ShowPalette = true,
     ShowSinglePalette = false,
+    ShowLayerIndicator = true,
 
     --Behavior tab..
     ClickToActivate = true,
@@ -72,6 +74,7 @@ gSettings = settings.load(defaultSettings);
 
 local function UpdateSettings()
     local version = tonumber(addon.version);
+    local changed = false;
     if (gSettings.Version ~= version) then
         if (gSettings.SwapToSingleDisplay ~= nil) then
             if (gSettings.SwapToSingleDisplay == true) then
@@ -94,6 +97,33 @@ local function UpdateSettings()
             Message('Settings from a prior incompatible version detected.  Updating settings.')
         end
         gSettings.Version = version;
+        changed = true;
+    end
+
+    if (gSettings.MaxTapLayers == nil) then
+        if (gSettings.EnableDoubleTap == false) then
+            gSettings.MaxTapLayers = 1;
+        elseif (gSettings.EnableTripleTap == true) then
+            gSettings.MaxTapLayers = 3;
+        else
+            gSettings.MaxTapLayers = 2;
+        end
+        changed = true;
+    else
+        local clamped = Combos.ClampTapLayers(gSettings.MaxTapLayers);
+        if (clamped ~= gSettings.MaxTapLayers) then
+            gSettings.MaxTapLayers = clamped;
+            changed = true;
+        end
+    end
+
+    local doubleTapEnabled = (gSettings.MaxTapLayers >= 2);
+    if (gSettings.EnableDoubleTap ~= doubleTapEnabled) then
+        gSettings.EnableDoubleTap = doubleTapEnabled;
+        changed = true;
+    end
+
+    if (changed) then
         settings.save();
     end
 end

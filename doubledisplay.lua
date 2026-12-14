@@ -1,19 +1,8 @@
+local Combos = require('combos');
 local d3d8 = require('d3d8');
 local Element = require('element');
 local ffi = require('ffi');
 local gdi = require('gdifonts.include');
-
-local function GetButtonAlias(comboIndex, buttonIndex)
-    local macroComboBinds = {
-        [1] = 'LT',
-        [2] = 'RT',
-        [3] = 'LTRT',
-        [4] = 'RTLT',
-        [5] = 'LT2',
-        [6] = 'RT2'
-    };
-    return string.format('%s:%d', macroComboBinds[comboIndex], buttonIndex);
-end
 
 local DoubleDisplay = { Valid = false };
 
@@ -32,7 +21,7 @@ function DoubleDisplay:Initialize(layout)
     for group = 0,1 do
         for macro = 1,8 do
             local index = (group * 8) + macro;
-            local newElement = Element:New(GetButtonAlias(group + 1, macro), layout, layout.Elements[index].HotkeyLabel);
+            local newElement = Element:New(Combos.GetButtonAlias(group + 1, macro), layout, layout.Elements[index].HotkeyLabel);
             newElement.OffsetX = layout.Elements[index].OffsetX;
             newElement.OffsetY = layout.Elements[index].OffsetY;
             newElement:SetPosition(position);
@@ -125,7 +114,7 @@ function DoubleDisplay:Render(macroState, forceSingle)
             elseif (obj.settings.font_alignment == 2) then
                 vec_position.x = posX - rect.right;
             else
-                vec_position.x = posX;;
+                vec_position.x = posX;
             end
             vec_position.y = obj.OffsetY + pos[2];
             sprite:Draw(texture, rect, vec_font_scale, nil, 0.0, vec_position, d3dwhite);
@@ -234,8 +223,8 @@ function DoubleDisplay:UpdateBindings(bindings)
     end
 
     for i = 1,8 do
-        self.Elements[i]:UpdateBinding(bindings[GetButtonAlias(1, i)]);
-        self.Elements[i + 8]:UpdateBinding(bindings[GetButtonAlias(2, i)]);
+        self.Elements[i]:UpdateBinding(bindings[Combos.GetButtonAlias(1, i)]);
+        self.Elements[i + 8]:UpdateBinding(bindings[Combos.GetButtonAlias(2, i)]);
     end
 end
 
